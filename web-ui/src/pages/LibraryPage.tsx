@@ -4,6 +4,7 @@ import {
   Download,
   HardDrive,
   Heart,
+  ListChecks,
   Loader2,
   Music2,
   Play,
@@ -27,6 +28,7 @@ import { sizedArtwork } from '@/lib/artwork';
 import { cleanTrackTitle } from '@/lib/cleanTitle';
 import { triggerHaptic } from '@/lib/haptics';
 import { PlainSkeleton } from '@/skeletons/PageSkeletons';
+import { useBatchSelect } from '@/state/batchSelect';
 import { formatStorageBytes, offlineTrackAsTrack, useDownloads } from '@/state/downloads';
 
 const TABS: { key: LibrarySection; label: string }[] = [
@@ -191,6 +193,7 @@ export default function LibraryPage() {
   const library = useLibrary(isLibrarySection(section) ? section : 'playlists');
   const [musicOnly, setMusicOnly] = useState(true);
   const [showOtherPlaylists, setShowOtherPlaylists] = useState(false);
+  const selecting = useBatchSelect((s) => s.selecting);
 
   const loadMore = useLoadMore(
     library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
@@ -278,6 +281,34 @@ export default function LibraryPage() {
               ? `${tracks.length} TRACKS`
               : title.toUpperCase()}
         </span>
+
+        {!isPlaylistsTab && tracks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              if (selecting) useBatchSelect.getState().stopSelecting();
+              else useBatchSelect.getState().startSelecting();
+            }}
+            aria-pressed={selecting}
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.06em] uppercase transition-all active:scale-95"
+            style={
+              selecting
+                ? {
+                    borderColor: 'rgba(var(--accent-rgb), 0.55)',
+                    backgroundColor: 'rgba(var(--accent-rgb), 0.2)',
+                    color: 'var(--accent-bright)',
+                  }
+                : {
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    backgroundColor: 'rgba(255,255,255,0.04)',
+                    color: 'var(--systemSecondary)',
+                  }
+            }
+          >
+            <ListChecks size={11} />
+            <span>{selecting ? 'Done' : 'Select'}</span>
+          </button>
+        )}
 
         {isPlaylistsTab && uniqueGrid.length > 0 && (
           <button
@@ -391,6 +422,8 @@ function OfflineDownloadsView() {
   const offlineTracks = useDownloads((s) => s.tracks);
   const totalBytes = useDownloads((s) => s.totalBytes);
   const activeMap = useDownloads((s) => s.active);
+  const batch = useDownloads((s) => s.batch);
+  const queuedCount = useDownloads((s) => s.queuedCount);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const activeJobs = useMemo(() => Object.values(activeMap), [activeMap]);
@@ -489,6 +522,25 @@ function OfflineDownloadsView() {
           </div>
         )}
       </div>
+
+      {/* Active Batch Playlist Download Banner */}
+      {batch && (
+        <div className="acoustic-glass flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.1] px-3.5 py-2.5">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[13px] font-bold text-primary">Downloading {batch.label}</span>
+            <span className="font-mono text-[10.5px] text-secondary tabular-nums">
+              {batch.done} / {batch.total} saved{queuedCount > 0 ? ` · ${queuedCount} queued` : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => useDownloads.getState().cancelQueue()}
+            className="flex-none rounded-full border border-white/[0.14] bg-white/[0.06] px-3 py-1 font-mono text-[10px] font-semibold text-secondary uppercase hover:text-primary active:scale-95"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Live Active Download Progress Cards */}
       {activeJobs.length > 0 && (

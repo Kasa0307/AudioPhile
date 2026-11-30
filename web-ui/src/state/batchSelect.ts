@@ -19,6 +19,7 @@ interface BatchSelectState {
   startSelecting: (initialTrack?: Track) => void;
   stopSelecting: () => void;
   toggleTrack: (track: Track) => void;
+  selectMany: (tracks: Track[]) => void;
   clearSelected: () => void;
   openPlaylistPicker: (tracks: Track[]) => void;
   closePlaylistPicker: () => void;
@@ -64,6 +65,15 @@ export const useBatchSelect = create<BatchSelectState>()((set) => ({
   clearSelected: () => {
     triggerHaptic('light');
     set({ selectedTracks: [] });
+  },
+
+  selectMany: (tracks) => {
+    triggerHaptic('medium');
+    set((s) => {
+      const seen = new Set(s.selectedTracks.map((t) => t.videoId));
+      const additions = tracks.filter((t) => t.videoId && !t.unavailable && !seen.has(t.videoId));
+      return { selecting: true, selectedTracks: [...s.selectedTracks, ...additions] };
+    });
   },
 
   openPlaylistPicker: (tracks) => {

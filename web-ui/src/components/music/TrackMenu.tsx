@@ -231,6 +231,28 @@ function TrackActionSheet({ track, onClose }: { track: Track; onClose: () => voi
             }}
           />
 
+          <SheetActionRow
+            icon={<ListChecks size={19} />}
+            label="Select Multiple Songs"
+            detail="Pick songs to download offline or add to playlists"
+            trailing={<ChevronRight size={18} />}
+            onClick={() => {
+              onClose();
+              startSelecting(track);
+              useUi.setState({ mobileConsoleOpen: false, fullScreen: false });
+              if (
+                !pathname.startsWith('/home') &&
+                !pathname.startsWith('/search') &&
+                !pathname.startsWith('/playlist') &&
+                !pathname.startsWith('/album') &&
+                !pathname.startsWith('/library')
+              ) {
+                navigate('/home');
+              }
+              showToast('Tap songs to select for download or playlist');
+            }}
+          />
+
           {signedIn && (
             <>
               <div className="my-1 h-px bg-white/[0.07]" />
@@ -259,22 +281,6 @@ function TrackActionSheet({ track, onClose }: { track: Track; onClose: () => voi
                   triggerHaptic('light');
                   onClose();
                   openPlaylistPicker([track]);
-                }}
-              />
-
-              <SheetActionRow
-                icon={<ListChecks size={19} />}
-                label="Select Multiple Songs"
-                detail="Pick more tracks from Home or Search to add together"
-                trailing={<ChevronRight size={18} />}
-                onClick={() => {
-                  onClose();
-                  startSelecting(track);
-                  useUi.setState({ mobileConsoleOpen: false, fullScreen: false });
-                  if (!pathname.startsWith('/home') && !pathname.startsWith('/search')) {
-                    navigate('/home');
-                  }
-                  showToast('Tap songs on Home or Search to select');
                 }}
               />
             </>

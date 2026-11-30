@@ -1,14 +1,17 @@
 import { Check, Download, ListPlus, Music2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { useSignedIn } from '@/data/music/queries';
 import { sizedArtwork } from '@/lib/artwork';
 import { useBatchSelect } from '@/state/batchSelect';
 import { useDownloads } from '@/state/downloads';
 
 /**
  * Floating Batch-Selection Action Tray (sits cleanly above UnifiedSonicDock while
- * Multi-Select Mode is active on Home & Search) + Global Confirmation Toast.
+ * Multi-Select Mode is active across Home, Search, Playlists, Albums & Library)
+ * + Global Confirmation Toast.
  */
 export function BatchSelectionBar() {
+  const signedIn = useSignedIn();
   const selecting = useBatchSelect((s) => s.selecting);
   const selectedTracks = useBatchSelect((s) => s.selectedTracks);
   const toast = useBatchSelect((s) => s.toast);
@@ -80,19 +83,9 @@ export function BatchSelectionBar() {
                 onClick={() => {
                   const list = [...selectedTracks];
                   stopSelecting();
-                  void useDownloads.getState().downloadMany(list);
+                  useDownloads.getState().downloadMany(list, `${list.length} selected songs`);
                 }}
                 aria-label="Download selected songs for offline"
-                title="Download offline"
-                className="grid size-9 place-items-center rounded-full border border-white/[0.12] bg-white/[0.08] text-primary transition-all hover:bg-white/[0.14] active:scale-95 disabled:opacity-40"
-              >
-                <Download size={15} />
-              </button>
-
-              <button
-                type="button"
-                disabled={selectedTracks.length === 0}
-                onClick={() => openPlaylistPicker(selectedTracks)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold text-white transition-all active:scale-95 disabled:opacity-40"
                 style={{
                   backgroundColor: 'var(--accent-hex)',
@@ -100,9 +93,22 @@ export function BatchSelectionBar() {
                     selectedTracks.length > 0 ? '0 4px 16px rgba(var(--accent-rgb), 0.45)' : undefined,
                 }}
               >
-                <ListPlus size={14} />
-                <span>Playlist</span>
+                <Download size={14} />
+                <span>Download</span>
               </button>
+
+              {signedIn && (
+                <button
+                  type="button"
+                  disabled={selectedTracks.length === 0}
+                  onClick={() => openPlaylistPicker(selectedTracks)}
+                  aria-label="Add selected songs to playlist"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.08] px-3 text-[12.5px] font-semibold text-primary transition-all hover:bg-white/[0.14] active:scale-95 disabled:opacity-40"
+                >
+                  <ListPlus size={14} />
+                  <span>Playlist</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

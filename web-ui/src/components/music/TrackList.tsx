@@ -1,9 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Check, CheckCircle2, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import type { ArtistRef, Track } from '@/data/music/types';
+import { useBatchSelect } from '@/state/batchSelect';
 import { useDownloads } from '@/state/downloads';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
@@ -98,25 +99,69 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
   const current = usePlayer((s) => s.nowPlaying?.videoId === track.videoId);
   const playing = usePlayer((s) => s.nowPlaying?.videoId === track.videoId && (s.status === 'playing' || s.status === 'buffering'));
   const togglePlay = usePlayer((s) => s.togglePlay);
+  const selecting = useBatchSelect((s) => s.selecting);
+  const isSelected = useBatchSelect((s) => s.selectedTracks.some((t) => t.videoId === track.videoId));
   const isOffline = useDownloads((s) => s.tracks.some((t) => t.videoId === track.videoId));
   const isDownloading = useDownloads((s) => {
     const job = s.active[track.videoId];
     return !!job && job.status !== 'error';
   });
   const unavailable = track.unavailable;
+  const normalizedTrack =
+    !track.thumbnail && fallbackArtwork ? { ...track, thumbnail: fallbackArtwork } : track;
   const onPlay = () => (unavailable ? undefined : current ? togglePlay() : onPlayRow());
+
+  const handleRowClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (unavailable) return;
+    if (selecting) {
+      e.preventDefault();
+      e.stopPropagation();
+      useBatchSelect.getState().toggleTrack(normalizedTrack);
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a, button')) return;
+    onPlay();
+  };
 
   return (
     <div
-      className={`${row} ${rowVariant[variant]}`}
+      className={`${row} ${rowVariant[variant]} ${selecting && !unavailable ? 'cursor-pointer transition-colors' : ''}`}
+      style={
+        selecting && isSelected
+          ? {
+              backgroundColor: 'rgba(var(--accent-rgb), 0.16)',
+              boxShadow: 'inset 0 0 0 1px rgba(var(--accent-rgb), 0.35)',
+            }
+          : undefined
+      }
       data-variant={variant}
       data-current={current || undefined}
       data-unavailable={unavailable}
       title={unavailable === 'matching' ? 'Looking for this on Audiophile…' : unavailable === 'missing' ? 'Not found on Audiophile' : undefined}
-      onDoubleClick={onPlay}
+      onClick={handleRowClick}
+      onDoubleClick={selecting ? undefined : onPlay}
     >
       <div className={`${cell} gap-3`}>
-        <div className={`relative grid w-10 shrink-0 place-items-center${variant === 'playlist' ? ' ms-[7px]' : ''}`}>
+        {selecting && !unavailable && (
+          <span
+            aria-hidden="true"
+            className={`ms-2 grid size-5 flex-none place-items-center rounded-full border transition-all ${
+              isSelected ? 'border-transparent text-white' : 'border-white/30 bg-white/[0.05]'
+            }`}
+            style={
+              isSelected
+                ? {
+                    backgroundColor: 'var(--accent-hex)',
+                    boxShadow: '0 0 10px rgba(var(--accent-rgb), 0.55)',
+                  }
+                : undefined
+            }
+          >
+            {isSelected && <Check size={12} strokeWidth={3} />}
+          </span>
+        )}
+        <div className={`relative grid w-10 shrink-0 place-items-center${variant === 'playlist' && !selecting ? ' ms-[7px]' : ''}`}>
           {variant === 'playlist' ? (
             <>
               <Artwork src={track.thumbnail ?? fallbackArtwork ?? null} displayWidth={40} radius="var(--radius-artwork-small)" />
@@ -141,16 +186,18 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
               )}
             </span>
           )}
-          <button
-            className={`absolute inset-0 grid place-items-center rounded-artwork-sm opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 group-data-unavailable/row:hidden ${
-              variant === 'playlist' ? 'bg-lockup-hover text-white' : 'text-primary'
-            }`}
-            aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-            onClick={onPlay}
-            disabled={!!unavailable}
-          >
-            {playing ? <PauseIcon size={variant === 'playlist' ? 18 : 16} /> : <PlayIcon size={variant === 'playlist' ? 18 : 16} />}
-          </button>
+          {!selecting && (
+            <button
+              className={`absolute inset-0 grid place-items-center rounded-artwork-sm opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 group-data-unavailable/row:hidden ${
+                variant === 'playlist' ? 'bg-lockup-hover text-white' : 'text-primary'
+              }`}
+              aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+              onClick={onPlay}
+              disabled={!!unavailable}
+            >
+              {playing ? <PauseIcon size={variant === 'playlist' ? 18 : 16} /> : <PlayIcon size={variant === 'playlist' ? 18 : 16} />}
+            </button>
+          )}
         </div>
         <div
           className={`flex min-w-0 flex-col ${dimmed} group-data-[unavailable=matching]/row:animate-matching motion-reduce:group-data-[unavailable=matching]/row:animate-none`}
@@ -193,14 +240,20 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
         </>
       )}
       <div className={`${cell} ${time[variant]} ${dimmed}`}>
-        {/* The ⋯ button (TrackMenu) takes the time's place on hover, as Apple's rows do. */}
-        <span className={unavailable ? undefined : 'group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-open]]/row:invisible'}>
+        {/* The ⋯ button (TrackMenu) takes the time's place on hover/mobile, hidden during multi-select. */}
+        <span
+          className={
+            unavailable || selecting
+              ? undefined
+              : 'max-md:invisible group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-open]]/row:invisible'
+          }
+        >
           {unavailable === 'missing' ? 'Not found' : formatDuration(track.durationSec)}
         </span>
-        {!unavailable && (
+        {!unavailable && !selecting && (
           <TrackMenu
-            track={track}
-            className="absolute end-2.5 hidden size-7 place-items-center rounded-full text-key group-focus-within/row:grid group-hover/row:grid hover:bg-quinary data-open:grid"
+            track={normalizedTrack}
+            className="absolute end-2.5 hidden size-7 place-items-center rounded-full text-key max-md:grid group-focus-within/row:grid group-hover/row:grid hover:bg-quinary data-open:grid"
           />
         )}
       </div>

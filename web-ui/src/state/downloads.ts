@@ -232,7 +232,117 @@ async function resolveDownloadableStream(
   throw new Error('Could not resolve a downloadable audio stream for this track');
 }
 
+export interface BatchDownloadProgress {
+  label: string;
+  total: number;
+  done: number;
+  failed: number;
+}
+
+const MAX_CONCURRENT_DOWNLOADS = 2;
 let bridgeWired = false;
+let pendingQueue: Track[] = [];
+let inFlightCount = 0;
+
+function updateBatchAfterFinish(succeeded: boolean): void {
+  const cur = useDownloads.getState().batch;
+  if (!cur) return;
+  const done = cur.done + (succeeded ? 1 : 0);
+  const failed = cur.failed + (succeeded ? 0 : 1);
+  if (done + failed >= cur.total) {
+    useDownloads.setState({ batch: null, queuedCount: pendingQueue.length });
+    triggerHaptic('medium');
+    if (done > 0) {
+      useBatchSelect
+        .getState()
+        .showToast(
+          failed > 0
+            ? `Saved ${done} songs offline (${failed} skipped)`
+            : `Saved ${done} ${done === 1 ? 'song' : 'songs'} for offline listening`,
+        );
+    } else {
+      useBatchSelect.getState().showToast('Could not download selected songs');
+    }
+  } else {
+    useDownloads.setState({
+      batch: { ...cur, done, failed },
+      queuedCount: pendingQueue.length,
+    });
+  }
+}
+
+function pumpDownloadQueue(): void {
+  while (inFlightCount < MAX_CONCURRENT_DOWNLOADS && pendingQueue.length > 0) {
+    const next = pendingQueue.shift()!;
+    useDownloads.setState({ queuedCount: pendingQueue.length });
+    const state = useDownloads.getState();
+    if (state.tracks.some((t) => t.videoId === next.videoId)) {
+      updateBatchAfterFinish(true);
+      continue;
+    }
+    if (state.active[next.videoId] && state.active[next.videoId]!.status !== 'error') {
+      continue;
+    }
+    inFlightCount++;
+    void startSingleNativeDownload(next, true);
+  }
+}
+
+async function startSingleNativeDownload(track: Track, isBatch: boolean): Promise<void> {
+  ensureNativeProgressHook();
+  const bridge = getNative();
+  if (!bridge?.downloadOfflineTrack) {
+    if (isBatch) {
+      inFlightCount = Math.max(0, inFlightCount - 1);
+      updateBatchAfterFinish(false);
+    }
+    useBatchSelect.getState().showToast('Offline downloads are available in the Android app');
+    return;
+  }
+
+  const artistLine = track.artists.map((a) => a.name).filter(Boolean).join(', ');
+  const displayTitle = cleanTrackTitle(track.title, artistLine);
+
+  useDownloads.setState({
+    active: {
+      ...useDownloads.getState().active,
+      [track.videoId]: {
+        videoId: track.videoId,
+        title: displayTitle,
+        progress: 1,
+        status: 'resolving',
+        detail: 'Preparing audio…',
+      },
+    },
+  });
+
+  try {
+    const { audioUrl, mimeType } = await resolveDownloadableStream(track);
+    const artUrl = track.thumbnail ? sizedArtwork(track.thumbnail, 512) : '';
+    const metadata = {
+      videoId: track.videoId,
+      title: track.title,
+      artists: track.artists,
+      album: track.album,
+      durationSec: track.durationSec,
+      explicit: !!track.explicit,
+      thumbnail: track.thumbnail,
+    };
+    bridge.downloadOfflineTrack(track.videoId, audioUrl, mimeType, artUrl, JSON.stringify(metadata));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Download failed';
+    const next = { ...useDownloads.getState().active };
+    delete next[track.videoId];
+    useDownloads.setState({ active: next });
+    if (isBatch) {
+      inFlightCount = Math.max(0, inFlightCount - 1);
+      updateBatchAfterFinish(false);
+      pumpDownloadQueue();
+    } else {
+      useBatchSelect.getState().showToast(msg);
+    }
+  }
+}
 
 function ensureNativeProgressHook(): void {
   if (bridgeWired || typeof window === 'undefined') return;
@@ -248,19 +358,27 @@ function ensureNativeProgressHook(): void {
       const nextActive = { ...state.active };
       delete nextActive[videoId];
       const snap = readNativeSnapshot();
+      const wasBatch = state.batch !== null;
       useDownloads.setState({
         active: nextActive,
         tracks: snap.tracks,
         totalBytes: snap.totalBytes,
       });
-      triggerHaptic('medium');
-      const label = existing?.title ? `Saved offline: ${existing.title}` : 'Saved for offline playback';
-      useBatchSelect.getState().showToast(label);
+      if (inFlightCount > 0) inFlightCount = Math.max(0, inFlightCount - 1);
+      if (wasBatch) {
+        updateBatchAfterFinish(true);
+        pumpDownloadQueue();
+      } else {
+        triggerHaptic('medium');
+        const label = existing?.title ? `Saved offline: ${existing.title}` : 'Saved for offline playback';
+        useBatchSelect.getState().showToast(label);
+      }
       return;
     }
 
     if (status === 'error') {
       const nextActive = { ...state.active };
+      const wasBatch = state.batch !== null;
       nextActive[videoId] = {
         videoId,
         title: existing?.title ?? 'Track',
@@ -269,7 +387,13 @@ function ensureNativeProgressHook(): void {
         detail: detail || 'Download failed',
       };
       useDownloads.setState({ active: nextActive });
-      useBatchSelect.getState().showToast(detail ? `Download failed: ${detail}` : 'Download failed');
+      if (inFlightCount > 0) inFlightCount = Math.max(0, inFlightCount - 1);
+      if (wasBatch) {
+        updateBatchAfterFinish(false);
+        pumpDownloadQueue();
+      } else {
+        useBatchSelect.getState().showToast(detail ? `Download failed: ${detail}` : 'Download failed');
+      }
       window.setTimeout(() => {
         const cur = useDownloads.getState().active;
         if (cur[videoId]?.status === 'error') {
@@ -297,9 +421,12 @@ interface DownloadsState {
   tracks: OfflineTrack[];
   totalBytes: number;
   active: Record<string, DownloadJob>;
+  queuedCount: number;
+  batch: BatchDownloadProgress | null;
   refresh: () => void;
   downloadTrack: (track: Track) => Promise<void>;
-  downloadMany: (tracks: Track[]) => Promise<void>;
+  downloadMany: (tracks: Track[], label?: string) => void;
+  cancelQueue: () => void;
   removeTrack: (videoId: string) => void;
   clearAll: () => void;
 }
@@ -310,6 +437,8 @@ export const useDownloads = create<DownloadsState>()((set, get) => ({
   tracks: initial.tracks,
   totalBytes: initial.totalBytes,
   active: {},
+  queuedCount: 0,
+  batch: null,
 
   refresh() {
     const snap = readNativeSnapshot();
@@ -317,13 +446,6 @@ export const useDownloads = create<DownloadsState>()((set, get) => ({
   },
 
   async downloadTrack(track: Track) {
-    ensureNativeProgressHook();
-    const bridge = getNative();
-    if (!bridge?.downloadOfflineTrack) {
-      useBatchSelect.getState().showToast('Offline downloads are available in the Android app');
-      return;
-    }
-
     const { tracks, active } = get();
     if (tracks.some((t) => t.videoId === track.videoId)) {
       useBatchSelect.getState().showToast('Already saved offline');
@@ -332,54 +454,52 @@ export const useDownloads = create<DownloadsState>()((set, get) => ({
     if (active[track.videoId] && active[track.videoId]!.status !== 'error') {
       return;
     }
-
-    const artistLine = track.artists.map((a) => a.name).filter(Boolean).join(', ');
-    const displayTitle = cleanTrackTitle(track.title, artistLine);
-
-    set({
-      active: {
-        ...get().active,
-        [track.videoId]: {
-          videoId: track.videoId,
-          title: displayTitle,
-          progress: 1,
-          status: 'resolving',
-          detail: 'Preparing audio…',
-        },
-      },
-    });
     triggerHaptic('light');
-
-    try {
-      const { audioUrl, mimeType } = await resolveDownloadableStream(track);
-      const artUrl = track.thumbnail ? sizedArtwork(track.thumbnail, 512) : '';
-      const metadata = {
-        videoId: track.videoId,
-        title: track.title,
-        artists: track.artists,
-        album: track.album,
-        durationSec: track.durationSec,
-        explicit: !!track.explicit,
-        thumbnail: track.thumbnail,
-      };
-      bridge.downloadOfflineTrack(track.videoId, audioUrl, mimeType, artUrl, JSON.stringify(metadata));
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Download failed';
-      const next = { ...get().active };
-      delete next[track.videoId];
-      set({ active: next });
-      useBatchSelect.getState().showToast(msg);
-    }
+    await startSingleNativeDownload(track, false);
   },
 
-  async downloadMany(list: Track[]) {
-    const unique = list.filter((t) => t.videoId && !t.unavailable);
-    if (!unique.length) return;
-    useBatchSelect.getState().showToast(`Downloading ${unique.length} ${unique.length === 1 ? 'song' : 'songs'}…`);
-    for (const track of unique) {
-      if (get().tracks.some((t) => t.videoId === track.videoId)) continue;
-      await get().downloadTrack(track);
+  downloadMany(list: Track[], label = 'Selected songs') {
+    const bridge = getNative();
+    if (!bridge?.downloadOfflineTrack) {
+      useBatchSelect.getState().showToast('Offline downloads are available in the Android app');
+      return;
     }
+
+    const { tracks, active, batch } = get();
+    const downloadedIds = new Set(tracks.map((t) => t.videoId));
+    const queuedIds = new Set(pendingQueue.map((t) => t.videoId));
+    const seen = new Set<string>();
+    const fresh: Track[] = [];
+    for (const t of list) {
+      if (!t.videoId || t.unavailable) continue;
+      if (seen.has(t.videoId) || downloadedIds.has(t.videoId) || queuedIds.has(t.videoId)) continue;
+      if (active[t.videoId] && active[t.videoId]!.status !== 'error') continue;
+      seen.add(t.videoId);
+      fresh.push(t);
+    }
+
+    if (!fresh.length) {
+      useBatchSelect.getState().showToast('All selected songs are already downloaded');
+      return;
+    }
+
+    triggerHaptic('medium');
+    pendingQueue.push(...fresh);
+    const nextBatch: BatchDownloadProgress = batch
+      ? { ...batch, total: batch.total + fresh.length }
+      : { label, total: fresh.length, done: 0, failed: 0 };
+    set({ batch: nextBatch, queuedCount: pendingQueue.length });
+    useBatchSelect
+      .getState()
+      .showToast(`Downloading ${fresh.length} ${fresh.length === 1 ? 'song' : 'songs'} offline…`);
+    pumpDownloadQueue();
+  },
+
+  cancelQueue() {
+    pendingQueue = [];
+    set({ queuedCount: 0, batch: null });
+    triggerHaptic('light');
+    useBatchSelect.getState().showToast('Cancelled remaining queued downloads');
   },
 
   removeTrack(videoId: string) {
@@ -396,17 +516,19 @@ export const useDownloads = create<DownloadsState>()((set, get) => ({
       : nextTracks.reduce((sum, t) => sum + (t.sizeBytes || 0), 0);
     set({ tracks: nextTracks, totalBytes: nextBytes });
     triggerHaptic('light');
-    useBatchSelect.getState().showToast('Removed from offline downloads');
+    useBatchSelect.getState().showToast('Removed from Downloaded Music');
   },
 
   clearAll() {
+    pendingQueue = [];
+    inFlightCount = 0;
     const bridge = getNative();
     if (bridge?.clearAllOfflineTracks) {
       bridge.clearAllOfflineTracks();
     }
-    set({ tracks: [], totalBytes: 0, active: {} });
+    set({ tracks: [], totalBytes: 0, active: {}, queuedCount: 0, batch: null });
     triggerHaptic('medium');
-    useBatchSelect.getState().showToast('Cleared all offline downloads');
+    useBatchSelect.getState().showToast('Cleared all Downloaded Music');
   },
 }));
 
