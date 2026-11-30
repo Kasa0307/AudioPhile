@@ -1,12 +1,12 @@
 {
-  "versionCode": 5,
-  "versionName": "2.3.0",
+  "versionCode": 6,
+  "versionName": "2.4.0",
   "apkUrl": "https://raw.githubusercontent.com/Kasa0307/AudioPhile/main/Audiophile.apk",
-  "releaseDate": "2026-11-24",
+  "releaseDate": "2026-11-30",
   "changelogs": [
-    "Fixed white border glitch inside the Search input field",
-    "Added silky 60fps spring page transitions & sliding active tab indicator",
-    "Added live finger-tracking swipe physics on the Mini-Player",
-    "Added smooth track-swap cross-animations & staggered card reveals"
+    "Offline Music Downloads saved directly to device storage with instant local playback",
+    "New Downloaded Music tab in Library with Play All, Shuffle & storage usage readout",
+    "Automatic Offline Popup suggesting Downloaded Music when no internet is detected",
+    "Full Audiophile rebrand across all menus, search, lyrics & account screens"
   ]
 }

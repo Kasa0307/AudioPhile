@@ -254,7 +254,7 @@ export function SearchField({
                     </span>
                     <p className="text-[15px] font-semibold text-primary">Find your next track</p>
                     <p className="max-w-[260px] text-[12.5px] leading-relaxed text-secondary">
-                      Type a song, artist, album, or mood to see instant matches across YouTube Music.
+                      Type a song, artist, album, or mood to see instant matches across Audiophile.
                     </p>
                   </div>
                 ) : options.length === 0 ? (

@@ -41,8 +41,8 @@ export default function SpotifyPlaylistPage() {
   const total = Math.max(rows.total, info.data.total);
   const meta = [
     `${total} ${total === 1 ? 'song' : 'songs'}`,
-    rows.matching > 0 ? `finding on YouTube Music, ${rows.rows.length - rows.matching} of ${rows.rows.length}` : null,
-    rows.matching === 0 && missing.length > 0 ? `${missing.length} not on YouTube Music` : null,
+    rows.matching > 0 ? `finding on Audiophile, ${rows.rows.length - rows.matching} of ${rows.rows.length}` : null,
+    rows.matching === 0 && missing.length > 0 ? `${missing.length} not on Audiophile` : null,
   ]
     .filter(Boolean)
     .join(' • ');
@@ -69,7 +69,7 @@ export default function SpotifyPlaylistPage() {
       />
       <TrackList tracks={rows.rows} variant="playlist" source={context.source} />
       <footer className={detailFooter}>
-        <p>From Spotify. Songs are matched to YouTube Music by title, artist and length.</p>
+        <p>From Spotify. Songs are matched to Audiophile by title, artist and length.</p>
       </footer>
     </>
   );

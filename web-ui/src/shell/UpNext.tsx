@@ -196,7 +196,7 @@ export function UpNext() {
               <h4 className="mx-2.5 mt-[18px] mb-0.5 flex items-center gap-1.5 type-callout-emphasized">
                 <InfinityIcon size={14} strokeWidth={2.4} /> AutoPlay
               </h4>
-              <p className="mx-2.5 mb-2 type-callout text-secondary">Similar music, from YouTube Music’s radio.</p>
+              <p className="mx-2.5 mb-2 type-callout text-secondary">Similar music, from Audiophile Radio.</p>
               <ol className={list}>{rows(afterAutoplay)}</ol>
             </>
           )}

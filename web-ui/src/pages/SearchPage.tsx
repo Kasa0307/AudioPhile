@@ -271,7 +271,7 @@ export default function SearchPage() {
       </div>
 
       {missing ? (
-        <NeedsExtension what="and search YouTube Music" />
+        <NeedsExtension what="and search Audiophile" />
       ) : query ? (
         <Results query={query} filter={filter} />
       ) : (

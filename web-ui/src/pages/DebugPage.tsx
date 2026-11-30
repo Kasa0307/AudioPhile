@@ -80,8 +80,8 @@ export default function DebugPage() {
             className="h-9 flex-1 rounded-[10px] border-0 bg-quinary px-3.5 type-title-3"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Video id or YouTube link"
-            aria-label="Video id or YouTube link"
+            placeholder="Track id or Audiophile link"
+            aria-label="Track id or Audiophile link"
           />
           <button className="h-9 rounded-pill bg-key-bg px-[18px] type-title-3-emphasized text-white disabled:opacity-40" type="submit" disabled={!id}>
             Play

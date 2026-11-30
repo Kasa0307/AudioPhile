@@ -1,6 +1,8 @@
-import { Activity, Download, Loader2, Sparkles, Vibrate, Waves } from 'lucide-react';
+import { Activity, Download, HardDrive, Loader2, Sparkles, Vibrate, Waves } from 'lucide-react';
+import { Link } from 'react-router';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
 import { triggerHaptic } from '@/lib/haptics';
+import { formatStorageBytes, useDownloads } from '@/state/downloads';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { useUpdater } from '@/state/updater';
@@ -160,6 +162,8 @@ export default function SettingsPage() {
   const currentName = useUpdater((s) => s.currentName);
   const updatePhase = useUpdater((s) => s.phase);
   const checkForUpdates = useUpdater((s) => s.checkForUpdates);
+  const offlineCount = useDownloads((s) => s.tracks.length);
+  const offlineBytes = useDownloads((s) => s.totalBytes);
 
   const activeCrossfadeId: number | 'automix' = automix ? 'automix' : crossfadeSec;
   const matchedStep =
@@ -346,6 +350,35 @@ export default function SettingsPage() {
             checked={hapticsEnabled}
             onChange={setHapticsEnabled}
           />
+        </div>
+      </section>
+
+      {/* Offline Storage */}
+      <section aria-label="Offline Storage" className="flex flex-col gap-2">
+        <h2 className="px-1 text-[13px] font-semibold text-secondary">Offline Storage</h2>
+        <div className="acoustic-glass flex items-center justify-between gap-3 rounded-[20px] px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <span
+              className="grid size-9 flex-none place-items-center rounded-[12px] border border-white/[0.09] bg-white/[0.04]"
+              style={{ color: 'var(--accent-bright)' }}
+            >
+              <HardDrive size={16} />
+            </span>
+            <div className="flex flex-col">
+              <span className="text-[14px] font-semibold text-primary">Downloaded Music</span>
+              <span className="font-mono text-[11.5px] text-secondary tabular-nums">
+                {offlineCount} {offlineCount === 1 ? 'song' : 'songs'} · {formatStorageBytes(offlineBytes)} in device storage
+              </span>
+            </div>
+          </div>
+
+          <Link
+            to="/library/downloads"
+            onClick={() => triggerHaptic('light')}
+            className="inline-flex h-9 flex-none items-center rounded-full border border-white/[0.12] bg-white/[0.07] px-3.5 text-[12.5px] font-semibold text-primary transition-all hover:bg-white/[0.12] active:scale-95"
+          >
+            Manage
+          </Link>
         </div>
       </section>
 

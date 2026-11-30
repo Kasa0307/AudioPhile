@@ -1,8 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import type { ArtistRef, Track } from '@/data/music/types';
+import { useDownloads } from '@/state/downloads';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
 import { ExplicitBadge } from './ExplicitBadge';
@@ -96,6 +98,11 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
   const current = usePlayer((s) => s.nowPlaying?.videoId === track.videoId);
   const playing = usePlayer((s) => s.nowPlaying?.videoId === track.videoId && (s.status === 'playing' || s.status === 'buffering'));
   const togglePlay = usePlayer((s) => s.togglePlay);
+  const isOffline = useDownloads((s) => s.tracks.some((t) => t.videoId === track.videoId));
+  const isDownloading = useDownloads((s) => {
+    const job = s.active[track.videoId];
+    return !!job && job.status !== 'error';
+  });
   const unavailable = track.unavailable;
   const onPlay = () => (unavailable ? undefined : current ? togglePlay() : onPlayRow());
 
@@ -105,7 +112,7 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
       data-variant={variant}
       data-current={current || undefined}
       data-unavailable={unavailable}
-      title={unavailable === 'matching' ? 'Looking for this on YouTube Music…' : unavailable === 'missing' ? 'Not found on YouTube Music' : undefined}
+      title={unavailable === 'matching' ? 'Looking for this on Audiophile…' : unavailable === 'missing' ? 'Not found on Audiophile' : undefined}
       onDoubleClick={onPlay}
     >
       <div className={`${cell} gap-3`}>
@@ -148,9 +155,14 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
         <div
           className={`flex min-w-0 flex-col ${dimmed} group-data-[unavailable=matching]/row:animate-matching motion-reduce:group-data-[unavailable=matching]/row:animate-none`}
         >
-          <div className="flex min-w-0 items-center">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate type-body text-primary">{track.title}</span>
             {track.explicit && <ExplicitBadge />}
+            {isDownloading ? (
+              <Loader2 size={12} className="flex-none animate-spin text-secondary" aria-label="Downloading" />
+            ) : isOffline ? (
+              <CheckCircle2 size={12} className="flex-none text-emerald-400" aria-label="Available offline" />
+            ) : null}
           </div>
           {variant === 'album' && track.artists.length > 0 && (
             <div className="truncate type-callout">

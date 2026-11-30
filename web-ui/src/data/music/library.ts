@@ -6,6 +6,7 @@
  * there anyway.
  */
 export const LIBRARY_SECTIONS = {
+  downloads: { title: 'Downloads', browseId: 'LOCAL_DOWNLOADS' },
   recent: { title: 'Recently Played', browseId: 'FEmusic_history' },
   artists: { title: 'Artists', browseId: 'FEmusic_library_corpus_track_artists' },
   albums: { title: 'Albums', browseId: 'FEmusic_liked_albums' },

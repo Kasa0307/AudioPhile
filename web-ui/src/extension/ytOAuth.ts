@@ -162,7 +162,7 @@ export async function startYtOAuthFlow(
   oauth.setTokens(tokens);
   yt.session.logged_in = true;
 
-  let name = 'YouTube Music';
+  let name = 'Audiophile';
   let handle: string | null = null;
   let avatarUrl: string | null = null;
   try {

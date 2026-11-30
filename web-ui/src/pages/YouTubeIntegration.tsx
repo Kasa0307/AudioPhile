@@ -1,7 +1,6 @@
-import { Check, Copy, ExternalLink, Loader2, X } from 'lucide-react';
+import { Check, Copy, Disc3, ExternalLink, Loader2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SiYoutubemusic } from 'react-icons/si';
 import { adoptYtAuth, useSetConnected, useYtAuth } from '@/extension/useYtAuth';
 import { startYtOAuthFlow, type OAuthPendingInfo } from '@/extension/ytOAuth';
 import { settingsUi } from './settingsStyles';
@@ -51,7 +50,7 @@ export function YouTubeIntegration() {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Unable to sign in to YouTube Music.');
+        setError(err instanceof Error ? err.message : 'Unable to sign in to Audiophile.');
       });
   };
 
@@ -77,13 +76,13 @@ export function YouTubeIntegration() {
     <>
       <div className={settingsUi.integration}>
         <span
-          className="grid size-6 place-items-center rounded-[6px] text-[#ff0033]"
-          style={{ backgroundColor: '#ffffff' }}
+          className="grid size-6 place-items-center rounded-[6px]"
+          style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.2)', color: 'var(--accent-bright)' }}
           aria-hidden="true"
         >
-          <SiYoutubemusic size={15} />
+          <Disc3 size={15} />
         </span>
-        <span className={settingsUi.integrationName}>YouTube Music</span>
+        <span className={settingsUi.integrationName}>Audiophile Account</span>
         <span className={settingsUi.value}>
           {signedIn ? (
             <>
@@ -131,18 +130,18 @@ export function YouTubeIntegration() {
               className="glass-pill relative flex w-[min(410px,calc(100vw-32px))] animate-zoom flex-col gap-4 rounded-[18px] p-5"
               role="dialog"
               aria-modal="true"
-              aria-label="Sign in to YouTube Music"
+              aria-label="Sign in to Audiophile"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="grid size-7 place-items-center rounded-[7px] text-[#ff0033]"
-                    style={{ backgroundColor: '#ffffff' }}
+                    className="grid size-7 place-items-center rounded-[7px]"
+                    style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.2)', color: 'var(--accent-bright)' }}
                     aria-hidden="true"
                   >
-                    <SiYoutubemusic size={17} />
+                    <Disc3 size={17} />
                   </span>
-                  <h2 className="type-title-2-emphasized">Sign in to YouTube Music</h2>
+                  <h2 className="type-title-2-emphasized">Sign in to Audiophile</h2>
                 </div>
                 <button
                   type="button"

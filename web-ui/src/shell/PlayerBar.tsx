@@ -1,4 +1,4 @@
-import { ChevronDown, Disc3, Maximize2, Radio } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Disc3, Download, Loader2, Maximize2, Radio } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   BackwardIcon,
@@ -17,6 +17,7 @@ import { albumHref } from '@/components/music/links';
 import { sizedArtwork } from '@/lib/artwork';
 import { cleanTrackTitle } from '@/lib/cleanTitle';
 import { triggerHaptic } from '@/lib/haptics';
+import { useDownloads } from '@/state/downloads';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { useHasVideo } from '@/state/video';
@@ -69,7 +70,14 @@ export function PlayerBar() {
 
   const swipeStartY = useRef<number | null>(null);
   const album = track?.album ?? null;
-  const telemetryLabel = nowPlaying ? 'HI-RES · 24-bit / 192 kHz' : 'Ready';
+  const isOffline = useDownloads((s) => (videoId ? s.tracks.some((t) => t.videoId === videoId) : false));
+  const downloadJob = useDownloads((s) => (videoId ? s.active[videoId] : undefined));
+  const isDownloading = !!downloadJob && downloadJob.status !== 'error';
+  const telemetryLabel = nowPlaying
+    ? isOffline
+      ? 'OFFLINE · HI-RES · 24-bit'
+      : 'HI-RES · 24-bit / 192 kHz'
+    : 'Ready';
 
   return (
     <section
@@ -198,6 +206,43 @@ export function PlayerBar() {
 
             <div className="mt-1 flex items-center gap-1">
               <FavoriteButton videoId={videoId} className={ctrlBtn} size={16} />
+              {track && (
+                <button
+                  type="button"
+                  disabled={isDownloading}
+                  aria-label={
+                    isDownloading
+                      ? `Downloading ${downloadJob.progress}%`
+                      : isOffline
+                        ? 'Remove offline download'
+                        : 'Download for offline'
+                  }
+                  title={
+                    isDownloading
+                      ? `Downloading ${downloadJob.progress}%`
+                      : isOffline
+                        ? 'Saved offline (tap to remove)'
+                        : 'Download for offline'
+                  }
+                  onClick={() => {
+                    if (isOffline) {
+                      useDownloads.getState().removeTrack(track.videoId);
+                    } else {
+                      void useDownloads.getState().downloadTrack(track);
+                    }
+                  }}
+                  className={ctrlBtn}
+                  style={isOffline ? { color: '#34d399' } : undefined}
+                >
+                  {isDownloading ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : isOffline ? (
+                    <CheckCircle2 size={16} />
+                  ) : (
+                    <Download size={16} />
+                  )}
+                </button>
+              )}
               {track && <TrackMenu track={track} className={ctrlBtn} placement="above-start" />}
             </div>
           </div>

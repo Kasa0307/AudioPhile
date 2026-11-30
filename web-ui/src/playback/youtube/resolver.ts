@@ -189,14 +189,14 @@ export function permanentReason(status: string | undefined, reason: string | und
   if (BOT_GATE.test(text)) return null;
   if (AGE_GATE.test(text)) {
     return signedIn
-      ? 'YouTube won’t serve this age-restricted track to this account.'
-      : 'This track is age-restricted on YouTube.';
+      ? 'Audiophile won’t serve this age-restricted track to this account.'
+      : 'This track is age-restricted on Audiophile.';
   }
   if (/country|region/.test(text)) return 'This track isn’t available in your country';
   if (/private/.test(text)) return 'This track is private';
   if (/terminated/.test(text)) return 'The channel behind this track was terminated';
-  if (/premium/.test(text)) return 'This track needs YouTube Music Premium';
-  if (status === 'ERROR' && /removed|no longer available|does not exist/.test(text)) return 'This track was removed from YouTube';
+  if (/premium/.test(text)) return 'This track needs Audiophile Premium';
+  if (status === 'ERROR' && /removed|no longer available|does not exist/.test(text)) return 'This track was removed from Audiophile';
   return null;
 }
 
@@ -219,7 +219,7 @@ export async function resolvePlayer(
 
   const { Utils, YT } = await import('youtubei.js/web');
   const candidates = clientsFor(videoId, signed).filter((c) => !skip.has(c)).slice(0, CLIENT_ATTEMPTS);
-  let lastReason = 'No YouTube client would play this track';
+  let lastReason = 'Audiophile could not play this track right now';
   let permanent: string | null = null;
   let ageGated = false;
 

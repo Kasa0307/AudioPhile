@@ -129,7 +129,7 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
           <span>Name in parties</span>
           <input
             className={settingsUi.input}
-            placeholder="Your YouTube name"
+            placeholder="Your Audiophile name"
             value={settings.nickname}
             maxLength={80}
             onChange={(e) => update({ nickname: e.currentTarget.value })}

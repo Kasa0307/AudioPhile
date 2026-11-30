@@ -303,6 +303,9 @@ async function pagedBrowse(
 }
 
 export async function fetchOAuthLibrary(section: LibrarySection, title: string): Promise<PagedResult<BrowsePage>> {
+  if (section === 'downloads') {
+    return { data: emptyPage(title), next: null };
+  }
   const yt = await getSignedInnertube();
 
   switch (section) {

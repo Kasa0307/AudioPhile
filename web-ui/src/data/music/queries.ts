@@ -161,7 +161,7 @@ export function prefetchPageData(pathname: string): void {
   if (kind === 'album') void queryClient.prefetchQuery(albumQuery(decoded));
   else if (kind === 'artist') void queryClient.prefetchQuery(artistQuery(decoded));
   else if (kind === 'playlist') void queryClient.prefetchInfiniteQuery(playlistQuery(decoded));
-  else if (kind === 'library' && isLibrarySection(decoded) && ytAuthSnapshot().signedIn) {
+  else if (kind === 'library' && isLibrarySection(decoded) && decoded !== 'downloads' && ytAuthSnapshot().signedIn) {
     void queryClient.prefetchInfiniteQuery(libraryQuery(decoded));
   }
 }
@@ -186,7 +186,7 @@ export const libraryQuery = (section: LibrarySection) =>
 
 export function useLibrary(section: LibrarySection) {
   const signedIn = useSignedIn();
-  return useInfiniteQuery({ ...libraryQuery(section), enabled: signedIn });
+  return useInfiniteQuery({ ...libraryQuery(section), enabled: signedIn && section !== 'downloads' });
 }
 
 /** The sidebar's playlist list. */

@@ -27,9 +27,12 @@ import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 
+import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -314,6 +317,33 @@ public class MediaPlaybackService extends Service {
             return;
         }
         artworkExecutor.execute(() -> {
+            int offlineMarker = url.indexOf("/__offline__/art/");
+            if (offlineMarker >= 0) {
+                try {
+                    String rawSeg = url.substring(offlineMarker + "/__offline__/art/".length());
+                    int q = rawSeg.indexOf('?');
+                    if (q >= 0) rawSeg = rawSeg.substring(0, q);
+                    String decoded = URLDecoder.decode(rawSeg, StandardCharsets.UTF_8.name());
+                    String safeId = decoded.replaceAll("[^A-Za-z0-9_-]", "_");
+                    File artFile = new File(new File(getFilesDir(), "offline_tracks/art"), safeId + ".jpg");
+                    if (artFile.exists() && artFile.length() > 0) {
+                        Bitmap bmp = BitmapFactory.decodeFile(artFile.getAbsolutePath());
+                        if (bmp != null) {
+                            artCache.put(url, bmp);
+                            mainHandler.post(() -> {
+                                if (url.equals(currentArtworkUrl)) {
+                                    currentBitmap = bmp;
+                                    updateMediaSessionMetadata();
+                                    refreshNotification();
+                                }
+                            });
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                return;
+            }
             HttpURLConnection conn = null;
             try {
                 conn = (HttpURLConnection) new URL(url).openConnection();

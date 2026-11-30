@@ -1,12 +1,16 @@
 import {
+  CheckCircle2,
   ChevronRight,
+  Download,
   ListChecks,
   ListEnd,
   ListPlus,
   ListStart,
+  Loader2,
   MoreHorizontal,
   Music2,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,6 +23,7 @@ import { sizedArtwork } from '@/lib/artwork';
 import { cleanTrackTitle } from '@/lib/cleanTitle';
 import { triggerHaptic } from '@/lib/haptics';
 import { useBatchSelect } from '@/state/batchSelect';
+import { formatStorageBytes, useDownloads } from '@/state/downloads';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 
@@ -97,6 +102,10 @@ function TrackActionSheet({ track, onClose }: { track: Track; onClose: () => voi
 
   const { playNext, addToQueue } = usePlayer.getState();
   const { openPlaylistPicker, startSelecting, showToast } = useBatchSelect.getState();
+  const offlineEntry = useDownloads((s) => s.tracks.find((t) => t.videoId === track.videoId));
+  const downloadJob = useDownloads((s) => s.active[track.videoId]);
+  const { downloadTrack, removeTrack } = useDownloads.getState();
+  const isDownloading = !!downloadJob && downloadJob.status !== 'error';
 
   return createPortal(
     <div
@@ -181,6 +190,44 @@ function TrackActionSheet({ track, onClose }: { track: Track; onClose: () => voi
               addToQueue([track]);
               showToast('Added to queue');
               onClose();
+            }}
+          />
+
+          <SheetActionRow
+            icon={
+              isDownloading ? (
+                <Loader2 size={19} className="animate-spin" />
+              ) : offlineEntry ? (
+                <CheckCircle2 size={19} className="text-emerald-400" />
+              ) : (
+                <Download size={19} />
+              )
+            }
+            label={
+              isDownloading
+                ? `Downloading… ${downloadJob.progress}%`
+                : offlineEntry
+                  ? 'Downloaded · Remove'
+                  : 'Download for Offline'
+            }
+            detail={
+              isDownloading
+                ? downloadJob.detail || 'Saving to device storage…'
+                : offlineEntry
+                  ? `${formatStorageBytes(offlineEntry.sizeBytes)} · Saved on device`
+                  : 'Save to device storage for offline listening'
+            }
+            accent={!offlineEntry && !isDownloading}
+            disabled={isDownloading}
+            trailing={offlineEntry ? <Trash2 size={16} className="text-red-400/80" /> : undefined}
+            onClick={() => {
+              if (offlineEntry) {
+                removeTrack(track.videoId);
+                onClose();
+              } else {
+                void downloadTrack(track);
+                onClose();
+              }
             }}
           />
 

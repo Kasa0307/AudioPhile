@@ -3,6 +3,7 @@ import { buildSabrFormat } from 'googlevideo/utils';
 import shaka from 'shaka-player/dist/shaka-player.compiled';
 import { Constants, Utils, YT, type Innertube } from 'youtubei.js/web';
 import { timed, trackLog } from '../trackLog';
+import { getOfflineTrack, offlineArtworkUrl, offlineAudioUrl, type OfflineTrack } from '@/state/downloads';
 import { botguard } from './botguard';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 import { getInnertube, getSignedInnertube } from './innertube';
@@ -249,7 +250,7 @@ export class YouTubeEngine {
     if (this.player) return this.player;
     shaka.polyfill.installAll();
     if (!shaka.Player.isBrowserSupported()) {
-      throw new Error('This browser can’t play YouTube MSE streams (no Media Source Extensions)');
+      throw new Error('This device can’t play Audiophile MSE streams (no Media Source Extensions)');
     }
     const player = new shaka.Player();
     player.configure({
@@ -302,6 +303,16 @@ export class YouTubeEngine {
     const started = performance.now();
     trackLog.i(`loading at ${startSec.toFixed(1)}s`, videoId);
     try {
+      const offline = getOfflineTrack(videoId);
+      if (offline) {
+        const track = await this.startOfflineLocalStream(offline, startSec, autoplay, generation);
+        trackLog.i(
+          `playing offline from device storage, first audio after ${Math.round(performance.now() - started)}ms`,
+          videoId,
+        );
+        return track;
+      }
+
       this.yt ??= await timed('InnerTube session', videoId, getInnertube);
       void botguard.init().catch((error: unknown) => trackLog.w(`BotGuard init failed: ${String(error)}`, videoId));
 
@@ -375,7 +386,7 @@ export class YouTubeEngine {
         }
       }
 
-      throw lastError instanceof Error ? lastError : new Error('No YouTube client could stream this track');
+      throw lastError instanceof Error ? lastError : new Error('Audiophile could not stream this track');
     } catch (error) {
       if (!(error instanceof SupersededError)) {
         trackLog.e(`load failed: ${describe(error)}`, videoId);
@@ -574,6 +585,77 @@ export class YouTubeEngine {
         mode: 'direct',
       },
       loudnessDb: info.player_config?.audio_config?.loudness_db ?? null,
+    };
+  }
+
+  /**
+   * Plays a locally stored offline audio file served directly by MainActivity's
+   * `/__offline__/audio/{videoId}` HTTP Range responder — zero network requests,
+   * instant seek, works in full Airplane Mode.
+   */
+  private async startOfflineLocalStream(
+    offline: OfflineTrack,
+    startSec: number,
+    autoplay: boolean,
+    generation: number,
+  ): Promise<LoadedTrack> {
+    this.current = null;
+    this.direct = null;
+    if (this.player) {
+      await this.player.unload().catch(() => {});
+      await this.player.detach().catch(() => {});
+    }
+    this.adapter?.dispose();
+    this.adapter = null;
+    this.usingNativeAudio = true;
+
+    this.audio.preload = 'auto';
+    this.audio.src = offlineAudioUrl(offline.videoId);
+    this.audio.load();
+
+    if (startSec > 0) {
+      const applyStart = () => {
+        if (generation === this.generation && Number.isFinite(startSec)) {
+          this.audio.currentTime = startSec;
+        }
+      };
+      if (this.audio.readyState >= HTMLMediaElement.HAVE_METADATA) applyStart();
+      else this.audio.addEventListener('loadedmetadata', applyStart, { once: true });
+    }
+
+    let autoplayBlocked = false;
+    if (autoplay) {
+      await this.audio.play().catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          autoplayBlocked = true;
+          trackLog.w('autoplay was blocked by the browser; waiting for a tap', offline.videoId);
+        } else {
+          throw error;
+        }
+      });
+    }
+    await this.firstAudio(generation, autoplayBlocked || !autoplay);
+
+    const codec = /webm|opus/i.test(offline.mimeType) ? 'Opus' : 'AAC';
+    const artUrl = offline.hasArtwork ? offlineArtworkUrl(offline.videoId) : offline.thumbnail;
+    return {
+      videoId: offline.videoId,
+      title: offline.title,
+      author: offline.artists.map((a) => a.name).filter(Boolean).join(', '),
+      durationSec:
+        offline.durationSec || (Number.isFinite(this.audio.duration) ? Math.round(this.audio.duration) : 0),
+      thumbnails: artUrl ? [{ url: artUrl, width: 512, height: 512 }] : [],
+      client: 'VISIONOS',
+      format: `offline ${codec.toLowerCase()} local`,
+      stream: {
+        codec,
+        itag: 'offline',
+        bitrateKbps: 256,
+        sampleRateHz: 48000,
+        channels: 2,
+        mode: 'direct',
+      },
+      loudnessDb: null,
     };
   }
 

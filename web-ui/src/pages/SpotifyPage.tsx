@@ -20,7 +20,7 @@ export default function SpotifyPage() {
         <p className={stateStyles.title}>Connect Spotify</p>
         <p className={stateStyles.detail}>
           {clicked
-            ? 'Spotify integration is prepared as a button for now. YouTube Music browsing, search, lyrics, and playback are active.'
+            ? 'Spotify integration is prepared as a button for now. Audiophile browsing, search, lyrics, and playback are active.'
             : 'Sync your Spotify playlists and Liked Songs into Bitrate.'}
         </p>
         <button

@@ -84,7 +84,7 @@ interface Integration {
 }
 
 const INTEGRATIONS: Integration[] = [
-  { name: 'YouTube Music', Icon: SiYoutubemusic, color: '#ff0033', capability: 'yt', ready: 'Playback ready · not signed in' },
+  { name: 'Audiophile', Icon: SiYoutubemusic, color: '#ff0033', capability: 'yt', ready: 'Playback ready · not signed in' },
   { name: 'Discord', Icon: SiDiscord, color: '#5865f2', capability: 'discord', ready: 'Off' },
 ];
 
@@ -236,7 +236,7 @@ export default function ExtensionPage() {
           ))}
         </section>
         {auth.state === 'ready' && auth.auth.problem && (
-          <p className={settingsUi.footer}>YouTube Music: {auth.auth.problem}.</p>
+          <p className={settingsUi.footer}>Audiophile: {auth.auth.problem}.</p>
         )}
         <p className={settingsUi.footer}>
           Sign-ins stay inside the extension: this page only ever sees results, never your cookies or tokens.

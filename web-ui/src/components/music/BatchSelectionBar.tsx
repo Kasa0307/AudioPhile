@@ -1,7 +1,8 @@
-import { Check, ListPlus, Music2, X } from 'lucide-react';
+import { Check, Download, ListPlus, Music2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { sizedArtwork } from '@/lib/artwork';
 import { useBatchSelect } from '@/state/batchSelect';
+import { useDownloads } from '@/state/downloads';
 
 /**
  * Floating Batch-Selection Action Tray (sits cleanly above UnifiedSonicDock while
@@ -76,6 +77,21 @@ export function BatchSelectionBar() {
               <button
                 type="button"
                 disabled={selectedTracks.length === 0}
+                onClick={() => {
+                  const list = [...selectedTracks];
+                  stopSelecting();
+                  void useDownloads.getState().downloadMany(list);
+                }}
+                aria-label="Download selected songs for offline"
+                title="Download offline"
+                className="grid size-9 place-items-center rounded-full border border-white/[0.12] bg-white/[0.08] text-primary transition-all hover:bg-white/[0.14] active:scale-95 disabled:opacity-40"
+              >
+                <Download size={15} />
+              </button>
+
+              <button
+                type="button"
+                disabled={selectedTracks.length === 0}
                 onClick={() => openPlaylistPicker(selectedTracks)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold text-white transition-all active:scale-95 disabled:opacity-40"
                 style={{
@@ -85,7 +101,7 @@ export function BatchSelectionBar() {
                 }}
               >
                 <ListPlus size={14} />
-                <span>Add to Playlist</span>
+                <span>Playlist</span>
               </button>
             </div>
           </div>

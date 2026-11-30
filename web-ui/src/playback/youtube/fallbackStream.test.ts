@@ -45,6 +45,6 @@ describe('YouTube playability classification', () => {
     const ageReason = 'Sign in to confirm your age. This video may be inappropriate for some users.';
     expect(BOT_GATE.test(ageReason.toLowerCase())).toBe(false);
     expect(AGE_GATE.test(ageReason.toLowerCase())).toBe(true);
-    expect(permanentReason('LOGIN_REQUIRED', ageReason, false)).toBe('This track is age-restricted on YouTube.');
+    expect(permanentReason('LOGIN_REQUIRED', ageReason, false)).toBe('This track is age-restricted on Audiophile.');
   });
 });

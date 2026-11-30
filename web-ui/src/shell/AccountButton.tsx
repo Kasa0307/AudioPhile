@@ -49,7 +49,7 @@ export function AccountButton() {
   if (!auth.connected) {
     return (
       <button className={pill} onClick={() => connect.mutate(true)} disabled={connect.isPending}>
-        Connect YouTube Music
+        Connect Audiophile
       </button>
     );
   }
@@ -62,7 +62,7 @@ export function AccountButton() {
         onClick={() => refresh.mutate()}
         disabled={refresh.isPending}
       >
-        {refresh.isPending ? 'Reading account…' : 'Retry YouTube Sign-In'}
+        {refresh.isPending ? 'Reading account…' : 'Retry Audiophile Sign-In'}
       </button>
     );
   }
@@ -120,7 +120,7 @@ export function AccountButton() {
               connect.mutate(false);
             }}
           >
-            Disconnect from Bitrate
+            Disconnect from Audiophile
           </MenuItem>
         </Menu>
       )}

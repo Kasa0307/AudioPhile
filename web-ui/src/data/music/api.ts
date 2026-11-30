@@ -326,7 +326,7 @@ export async function createPlaylist(title: string, videoIds: string[], descript
     videoIds,
   });
   const id = (response.data as { playlistId?: string } | undefined)?.playlistId;
-  if (!id) throw new Error('YouTube Music did not make the playlist');
+  if (!id) throw new Error('Audiophile could not create the playlist');
   return id;
 }
 
