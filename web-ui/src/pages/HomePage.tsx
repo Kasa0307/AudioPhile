@@ -287,7 +287,7 @@ function QuickPicksEditorialDeck({
         to={shelf.seeAll ? browseHref(shelf.seeAll) : null}
         meta={`${shelf.items.length} TRACKS`}
       />
-      <div className="no-scrollbar smooth-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto px-4">
+      <div className="no-scrollbar horizontal-shelf flex snap-x snap-mandatory gap-3 px-4">
         {pages.map((group, pageIdx) => (
           <div
             key={pageIdx}
@@ -400,7 +400,7 @@ function CuratedBentoShelf({
         to={shelf.seeAll ? browseHref(shelf.seeAll) : null}
         meta="CURATED MIX"
       />
-      <div className="no-scrollbar smooth-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto px-4">
+      <div className="no-scrollbar horizontal-shelf flex snap-x snap-mandatory gap-3 px-4">
         {clusters.map((chunk, idx) => {
           const lead = chunk[0]!;
           const rest = chunk.slice(1, 4);
@@ -553,7 +553,7 @@ function VinylSleeveShelf({ shelf, sectionIndex }: { shelf: Shelf; sectionIndex:
         meta={shelf.layout === 'circle' ? 'ARTISTS' : 'VINYL SLEEVES'}
       />
 
-      <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pt-1">
+      <div className="no-scrollbar horizontal-shelf flex snap-x snap-mandatory gap-3.5 px-4 pt-1">
         {shelf.items.map((item, i) => {
           const subtitle = item.subtitle || item.artists.map((a) => a.name).filter(Boolean).join(', ');
           const title = cleanTrackTitle(item.title, subtitle);

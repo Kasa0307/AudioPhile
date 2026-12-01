@@ -46,7 +46,7 @@ function SpotlightCarousel({ shelf, index }: { shelf: Shelf; index: string }) {
         to={shelf.seeAll ? browseHref(shelf.seeAll) : null}
         badge="SPOTLIGHT RELEASES"
       />
-      <div className="no-scrollbar smooth-scroll flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2">
+      <div className="no-scrollbar horizontal-shelf flex snap-x snap-mandatory gap-3.5 px-4 pb-2">
         {shelf.items.map((item, i) => {
           const href = hrefFor(item);
           const artist = item.artists.map((a) => a.name).filter(Boolean).join(', ') || item.subtitle;
